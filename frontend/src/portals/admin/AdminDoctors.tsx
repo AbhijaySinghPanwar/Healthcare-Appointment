@@ -1,6 +1,15 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api/client";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { Card } from "../../components/ui/Card";
+import { Button, buttonVariants } from "../../components/ui/Button";
+import { Input, Textarea, Label } from "../../components/ui/Input";
+import { cn } from "../../lib/cn";
+import { Alert } from "../../components/ui/Alert";
+import { EmptyState, ErrorState } from "../../components/ui/States";
+import { Avatar } from "../../components/ui/Avatar";
+import { UsersIcon } from "../../components/ui/Icons";
 
 interface Doctor {
   id: string;
@@ -31,10 +40,15 @@ export function AdminDoctors() {
     workingHours: DEFAULT_WORKING_HOURS,
   });
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   function load() {
-    api.get("/api/doctors").then(setDoctors);
+    setLoadError(null);
+    api
+      .get("/api/doctors")
+      .then(setDoctors)
+      .catch((err) => setLoadError(err instanceof Error ? err.message : "Could not load doctors"));
   }
   useEffect(load, []);
 
@@ -64,72 +78,123 @@ export function AdminDoctors() {
   }
 
   return (
-    <div style={{ maxWidth: 720, margin: "20px auto" }}>
-      <h2>Doctors</h2>
-      <button onClick={() => setShowForm((v) => !v)}>{showForm ? "Cancel" : "+ Add doctor"}</button>
+    <div className="mx-auto max-w-3xl px-5 py-10 sm:px-6">
+      <PageHeader
+        eyebrow="Admin portal"
+        title="Doctors"
+        action={
+          <Button variant={showForm ? "outline" : "primary"} onClick={() => setShowForm((v) => !v)}>
+            {showForm ? "Cancel" : "+ Add doctor"}
+          </Button>
+        }
+      />
 
       {showForm && (
-        <form onSubmit={onSubmit} style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
-          <input placeholder="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
-          <input
-            type="email"
-            placeholder="Email"
-            value={form.email}
-            onChange={(e) => setForm({ ...form, email: e.target.value })}
-            required
-          />
-          <input
-            type="password"
-            placeholder="Temporary password (min 8 chars)"
-            value={form.password}
-            onChange={(e) => setForm({ ...form, password: e.target.value })}
-            minLength={8}
-            required
-          />
-          <input placeholder="Phone (optional)" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-          <input
-            placeholder="Specialization"
-            value={form.specialization}
-            onChange={(e) => setForm({ ...form, specialization: e.target.value })}
-            required
-          />
-          <input placeholder="Bio (optional)" value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} />
-          <label>
-            Slot duration (minutes)
-            <input
-              type="number"
-              min={5}
-              max={240}
-              value={form.slotDurationMinutes}
-              onChange={(e) => setForm({ ...form, slotDurationMinutes: Number(e.target.value) })}
-            />
-          </label>
-          <label>
-            Working hours (JSON, local clinic time)
-            <textarea
-              value={form.workingHours}
-              onChange={(e) => setForm({ ...form, workingHours: e.target.value })}
-              rows={8}
-              style={{ width: "100%", fontFamily: "monospace" }}
-            />
-          </label>
-          {error && <p style={{ color: "crimson" }}>{error}</p>}
-          <button type="submit" disabled={submitting}>
-            {submitting ? "Creating..." : "Create doctor"}
-          </button>
-        </form>
+        <Card className="mb-6">
+          <form onSubmit={onSubmit} className="flex flex-col gap-4">
+            <div>
+              <Label htmlFor="name">Name</Label>
+              <Input id="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+            </div>
+            <div>
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                required
+              />
+            </div>
+            <div>
+              <Label htmlFor="password">Temporary password (min 8 chars)</Label>
+              <Input
+                id="password"
+                type="password"
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+                minLength={8}
+                required
+              />
+            </div>
+            <div>
+              <Label htmlFor="phone">Phone (optional)</Label>
+              <Input id="phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+            </div>
+            <div>
+              <Label htmlFor="specialization">Specialization</Label>
+              <Input
+                id="specialization"
+                value={form.specialization}
+                onChange={(e) => setForm({ ...form, specialization: e.target.value })}
+                required
+              />
+            </div>
+            <div>
+              <Label htmlFor="bio">Bio (optional)</Label>
+              <Input id="bio" value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} />
+            </div>
+            <div>
+              <Label htmlFor="slotDuration">Slot duration (minutes)</Label>
+              <Input
+                id="slotDuration"
+                type="number"
+                min={5}
+                max={240}
+                value={form.slotDurationMinutes}
+                onChange={(e) => setForm({ ...form, slotDurationMinutes: Number(e.target.value) })}
+                className="max-w-[140px]"
+              />
+            </div>
+            <div>
+              <Label htmlFor="workingHours">Working hours (JSON, local clinic time)</Label>
+              <Textarea
+                id="workingHours"
+                value={form.workingHours}
+                onChange={(e) => setForm({ ...form, workingHours: e.target.value })}
+                rows={8}
+                className="font-mono text-xs"
+              />
+            </div>
+            {error && <Alert tone="error">{error}</Alert>}
+            <Button type="submit" disabled={submitting} className="self-start">
+              {submitting ? "Creating..." : "Create doctor"}
+            </Button>
+          </form>
+        </Card>
       )}
 
-      <ul style={{ listStyle: "none", padding: 0, marginTop: 16 }}>
+      {loadError && (
+        <div className="mb-4">
+          <ErrorState message={loadError} />
+        </div>
+      )}
+
+      <div className="grid gap-4">
         {doctors.map((d) => (
-          <li key={d.id} style={{ border: "1px solid #ddd", borderRadius: 8, padding: 12, marginTop: 10 }}>
-            <strong>Dr. {d.user.name}</strong> — {d.specialization} ({d.slotDurationMinutes} min slots)
-            <div>
-              <Link to={`/admin/doctors/${d.id}/leave`}>Manage leave</Link>
+          <Card key={d.id} hover className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <Avatar name={d.user.name} accent />
+              <div>
+                <p className="font-semibold text-foreground">Dr. {d.user.name}</p>
+                <p className="mt-0.5 text-sm text-muted-foreground">
+                  {d.specialization} · {d.slotDurationMinutes} min slots
+                </p>
+              </div>
             </div>
-          </li>
+            <Link to={`/admin/doctors/${d.id}/leave`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+              Manage leave
+            </Link>
+          </Card>
         ))}
-      </ul>
+        {doctors.length === 0 && (
+          <EmptyState
+            icon={UsersIcon}
+            title="No doctors yet"
+            description="Add the clinic's first doctor to start accepting bookings."
+          />
+        )}
+      </div>
     </div>
   );
 }

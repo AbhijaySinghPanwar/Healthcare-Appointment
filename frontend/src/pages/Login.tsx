@@ -1,11 +1,15 @@
 import { FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import { AuthLayout } from "../components/AuthLayout";
+import { Input, Label } from "../components/ui/Input";
+import { Button } from "../components/ui/Button";
+import { Alert } from "../components/ui/Alert";
 
 const HOME_BY_ROLE: Record<string, string> = {
-  patient: "/patient/search",
-  doctor: "/doctor/appointments",
-  admin: "/admin/doctors",
+  patient: "/patient/dashboard",
+  doctor: "/doctor/dashboard",
+  admin: "/admin/dashboard",
 };
 
 export function Login() {
@@ -13,6 +17,7 @@ export function Login() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -31,19 +36,60 @@ export function Login() {
   }
 
   return (
-    <div style={{ maxWidth: 360, margin: "40px auto" }}>
-      <h2>Log in</h2>
-      <form onSubmit={onSubmit} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-        {error && <p style={{ color: "crimson" }}>{error}</p>}
-        <button type="submit" disabled={submitting}>
+    <AuthLayout
+      title="Welcome back"
+      subtitle="Log in to your account to continue."
+      footer={
+        <>
+          No account?{" "}
+          <Link to="/register" className="font-medium text-accent hover:underline">
+            Register as a patient
+          </Link>
+        </>
+      }
+    >
+      <form onSubmit={onSubmit} className="flex flex-col gap-4">
+        <div>
+          <Label htmlFor="email">Email</Label>
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+        </div>
+
+        <div>
+          <div className="mb-1.5 flex items-center justify-between">
+            <Label htmlFor="password" className="mb-0">
+              Password
+            </Label>
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              className="text-xs font-medium text-muted-foreground transition-colors hover:text-accent"
+            >
+              {showPassword ? "Hide" : "Show"}
+            </button>
+          </div>
+          <Input
+            id="password"
+            type={showPassword ? "text" : "password"}
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+        </div>
+
+        {error && <Alert tone="error">{error}</Alert>}
+
+        <Button type="submit" disabled={submitting} className="mt-2 w-full">
           {submitting ? "Logging in..." : "Log in"}
-        </button>
+        </Button>
       </form>
-      <p>
-        No account? <Link to="/register">Register as a patient</Link>
-      </p>
-    </div>
+    </AuthLayout>
   );
 }

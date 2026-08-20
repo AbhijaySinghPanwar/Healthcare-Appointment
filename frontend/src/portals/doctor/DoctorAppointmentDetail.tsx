@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../../api/client";
+import { Card } from "../../components/ui/Card";
+import { Button } from "../../components/ui/Button";
+import { Input, Textarea } from "../../components/ui/Input";
+import { StatusBadge, UrgencyBadge } from "../../components/ui/Badge";
+import { SparkleIcon, ArrowRightIcon } from "../../components/ui/Icons";
+import { LoadingState, ErrorState } from "../../components/ui/States";
+import { Alert } from "../../components/ui/Alert";
 
 interface PrescriptionItem {
   drug: string;
@@ -57,99 +64,132 @@ export function DoctorAppointmentDetail() {
     }
   }
 
-  if (error && !appt) return <p style={{ color: "crimson" }}>{error}</p>;
-  if (!appt) return <p>Loading...</p>;
+  if (error && !appt)
+    return (
+      <div className="mx-auto max-w-2xl px-5 py-10 sm:px-6">
+        <ErrorState message={error} />
+      </div>
+    );
+  if (!appt)
+    return (
+      <div className="mx-auto max-w-2xl px-5 py-10 sm:px-6">
+        <LoadingState rows={2} />
+      </div>
+    );
 
   return (
-    <div style={{ maxWidth: 640, margin: "20px auto" }}>
-      <button onClick={() => navigate(-1)}>&larr; Back</button>
-      <h2>{appt.patient.name}</h2>
-      <p>
-        {new Date(appt.startTime).toLocaleString()} — Status: {appt.status}
-      </p>
+    <div className="mx-auto max-w-2xl px-5 py-10 sm:px-6">
+      <button
+        onClick={() => navigate(-1)}
+        className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
+      >
+        <ArrowRightIcon className="h-3.5 w-3.5 rotate-180" /> Back
+      </button>
+
+      <h1 className="font-display text-2xl text-foreground">{appt.patient.name}</h1>
+      <div className="mt-2 flex items-center gap-3">
+        <p className="text-sm font-medium text-foreground">{new Date(appt.startTime).toLocaleString()}</p>
+        <StatusBadge status={appt.status} />
+      </div>
 
       {appt.symptomsText && (
-        <section>
-          <h3>Symptoms reported</h3>
-          <p>{appt.symptomsText}</p>
-        </section>
+        <Card className="mt-6">
+          <h2 className="text-sm font-semibold text-foreground">Symptoms reported</h2>
+          <p className="mt-1.5 text-sm text-muted-foreground">{appt.symptomsText}</p>
+        </Card>
       )}
 
       {appt.preVisitSummary && (
-        <section style={{ background: "#f6f6f6", padding: 12, borderRadius: 8 }}>
-          <h3>AI pre-visit summary</h3>
-          <p style={{ fontSize: 12, color: "#666" }}>AI-generated summary — clinical judgment governs care.</p>
+        <Card className="mt-4 border-accent/20 bg-accent/[0.03]">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-foreground">AI pre-visit summary</h2>
+            {appt.preVisitSummary.llmStatus === "SUCCESS" && <UrgencyBadge urgency={appt.preVisitSummary.urgency} />}
+          </div>
+          <div className="mb-3 mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+            <SparkleIcon className="h-3.5 w-3.5 text-accent" />
+            AI-generated summary — clinical judgment governs care.
+          </div>
           {appt.preVisitSummary.llmStatus === "SUCCESS" ? (
             <>
-              <p>
-                <strong>Urgency:</strong> {appt.preVisitSummary.urgency}
+              <p className="text-sm text-foreground">
+                <span className="font-medium">Chief complaint:</span> {appt.preVisitSummary.chiefComplaint}
               </p>
-              <p>
-                <strong>Chief complaint:</strong> {appt.preVisitSummary.chiefComplaint}
-              </p>
-              <ul>
+              <ul className="mt-2 space-y-1">
                 {appt.preVisitSummary.suggestedQuestions.map((q, i) => (
-                  <li key={i}>{q}</li>
+                  <li key={i} className="flex gap-2 text-sm text-muted-foreground">
+                    <span className="text-accent">•</span> {q}
+                  </li>
                 ))}
               </ul>
             </>
           ) : (
-            <p>AI summary unavailable — see raw symptoms above.</p>
+            <p className="text-sm text-muted-foreground">AI summary unavailable — see raw symptoms above.</p>
           )}
-        </section>
+        </Card>
       )}
 
       {appt.postVisitSummary ? (
-        <section style={{ marginTop: 16 }}>
-          <h3>Post-visit notes already submitted</h3>
-          <p>{appt.postVisitSummary.doctorNotes}</p>
-        </section>
+        <Card className="mt-4">
+          <h2 className="text-sm font-semibold text-foreground">Post-visit notes already submitted</h2>
+          <p className="mt-1.5 text-sm text-muted-foreground">{appt.postVisitSummary.doctorNotes}</p>
+        </Card>
       ) : (
         appt.status === "CONFIRMED" && (
-          <section style={{ marginTop: 16 }}>
-            <h3>Submit post-visit notes</h3>
-            <textarea
+          <Card className="mt-4">
+            <h2 className="text-sm font-semibold text-foreground">Submit post-visit notes</h2>
+            <Textarea
               placeholder="Clinical notes..."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={5}
-              style={{ width: "100%" }}
+              className="mt-3"
             />
-            <h4>Prescription</h4>
-            {prescription.map((item, i) => (
-              <div key={i} style={{ display: "flex", gap: 6, marginBottom: 6 }}>
-                <input placeholder="Drug" value={item.drug} onChange={(e) => updateItem(i, { drug: e.target.value })} />
-                <input placeholder="Dosage" value={item.dosage} onChange={(e) => updateItem(i, { dosage: e.target.value })} />
-                <input
-                  type="number"
-                  min={1}
-                  max={12}
-                  placeholder="Times/day"
-                  value={item.frequencyPerDay}
-                  onChange={(e) => updateItem(i, { frequencyPerDay: Number(e.target.value) })}
-                  style={{ width: 90 }}
-                />
-                <input
-                  type="number"
-                  min={1}
-                  max={90}
-                  placeholder="Days"
-                  value={item.durationDays}
-                  onChange={(e) => updateItem(i, { durationDays: Number(e.target.value) })}
-                  style={{ width: 70 }}
-                />
-              </div>
-            ))}
-            <button type="button" onClick={() => setPrescription((items) => [...items, { ...EMPTY_ITEM }])}>
-              + Add medication
-            </button>
-            <div style={{ marginTop: 10 }}>
-              {error && <p style={{ color: "crimson" }}>{error}</p>}
-              <button onClick={submit} disabled={submitting || !notes.trim()}>
-                {submitting ? "Submitting..." : "Submit post-visit summary"}
-              </button>
+
+            <h3 className="mt-5 text-sm font-semibold text-foreground">Prescription</h3>
+            <div className="mt-2 space-y-2">
+              {prescription.map((item, i) => (
+                <div key={i} className="flex flex-wrap gap-2">
+                  <Input placeholder="Drug" value={item.drug} onChange={(e) => updateItem(i, { drug: e.target.value })} className="flex-1 min-w-[120px]" />
+                  <Input
+                    placeholder="Dosage"
+                    value={item.dosage}
+                    onChange={(e) => updateItem(i, { dosage: e.target.value })}
+                    className="flex-1 min-w-[100px]"
+                  />
+                  <Input
+                    type="number"
+                    min={1}
+                    max={12}
+                    placeholder="Times/day"
+                    value={item.frequencyPerDay}
+                    onChange={(e) => updateItem(i, { frequencyPerDay: Number(e.target.value) })}
+                    className="w-24"
+                  />
+                  <Input
+                    type="number"
+                    min={1}
+                    max={90}
+                    placeholder="Days"
+                    value={item.durationDays}
+                    onChange={(e) => updateItem(i, { durationDays: Number(e.target.value) })}
+                    className="w-20"
+                  />
+                </div>
+              ))}
             </div>
-          </section>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setPrescription((items) => [...items, { ...EMPTY_ITEM }])} className="mt-2">
+              + Add medication
+            </Button>
+
+            {error && (
+              <Alert tone="error" className="mt-3">
+                {error}
+              </Alert>
+            )}
+            <Button onClick={submit} disabled={submitting || !notes.trim()} className="mt-4">
+              {submitting ? "Submitting..." : "Submit post-visit summary"}
+            </Button>
+          </Card>
         )
       )}
     </div>

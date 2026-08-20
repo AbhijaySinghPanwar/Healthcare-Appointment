@@ -24,6 +24,7 @@ export async function callback(req: AuthedRequest, res: Response) {
     await service.handleOAuthCallback(code, state);
     res.redirect(`${env.frontendUrl}/doctor/calendar?connected=1`);
   } catch (err) {
+    console.error("[calendar] OAuth callback failed", err);
     res.redirect(`${env.frontendUrl}/doctor/calendar?connected=0`);
   }
 }

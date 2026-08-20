@@ -1,6 +1,12 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../../api/client";
+import { Card } from "../../components/ui/Card";
+import { Button } from "../../components/ui/Button";
+import { Input, Label } from "../../components/ui/Input";
+import { ArrowRightIcon, CalendarIcon } from "../../components/ui/Icons";
+import { Alert } from "../../components/ui/Alert";
+import { EmptyState, ErrorState } from "../../components/ui/States";
 
 interface Leave {
   id: string;
@@ -17,12 +23,17 @@ export function AdminDoctorLeave() {
   const [endDate, setEndDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   function load() {
     if (!id) return;
-    api.get(`/api/admin/doctors/${id}/leave`).then(setLeave);
+    setLoadError(null);
+    api
+      .get(`/api/admin/doctors/${id}/leave`)
+      .then(setLeave)
+      .catch((err) => setLoadError(err instanceof Error ? err.message : "Could not load leave records"));
   }
   useEffect(load, [id]);
 
@@ -49,36 +60,57 @@ export function AdminDoctorLeave() {
   }
 
   return (
-    <div style={{ maxWidth: 560, margin: "20px auto" }}>
-      <button onClick={() => navigate(-1)}>&larr; Back</button>
-      <h2>Doctor leave</h2>
-      <form onSubmit={onSubmit} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <label>
-          Start date
-          <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required />
-        </label>
-        <label>
-          End date
-          <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required />
-        </label>
-        <input placeholder="Reason (optional)" value={reason} onChange={(e) => setReason(e.target.value)} />
-        {error && <p style={{ color: "crimson" }}>{error}</p>}
-        {message && <p style={{ color: "seagreen" }}>{message}</p>}
-        <button type="submit" disabled={submitting}>
-          {submitting ? "Saving..." : "Add leave"}
-        </button>
-      </form>
+    <div className="mx-auto max-w-xl px-5 py-10 sm:px-6">
+      <button
+        onClick={() => navigate(-1)}
+        className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
+      >
+        <ArrowRightIcon className="h-3.5 w-3.5 rotate-180" /> Back
+      </button>
+      <h1 className="font-display text-2xl text-foreground">Doctor leave</h1>
 
-      <h3 style={{ marginTop: 20 }}>Existing leave</h3>
-      <ul style={{ listStyle: "none", padding: 0 }}>
-        {leave.map((l) => (
-          <li key={l.id} style={{ border: "1px solid #ddd", borderRadius: 8, padding: 10, marginTop: 8 }}>
-            {new Date(l.startDate).toLocaleDateString()} — {new Date(l.endDate).toLocaleDateString()}
-            {l.reason && <span> ({l.reason})</span>}
-          </li>
-        ))}
-        {leave.length === 0 && <p>No leave recorded.</p>}
-      </ul>
+      <Card className="mt-6">
+        <form onSubmit={onSubmit} className="flex flex-col gap-4">
+          <div>
+            <Label htmlFor="startDate">Start date</Label>
+            <Input id="startDate" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required />
+          </div>
+          <div>
+            <Label htmlFor="endDate">End date</Label>
+            <Input id="endDate" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required />
+          </div>
+          <div>
+            <Label htmlFor="reason">Reason (optional)</Label>
+            <Input id="reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+          </div>
+          {error && <Alert tone="error">{error}</Alert>}
+          {message && <Alert tone="success">{message}</Alert>}
+          <Button type="submit" disabled={submitting} className="self-start">
+            {submitting ? "Saving..." : "Add leave"}
+          </Button>
+        </form>
+      </Card>
+
+      <h2 className="mt-8 text-sm font-semibold text-foreground">Existing leave</h2>
+      {loadError ? (
+        <div className="mt-3">
+          <ErrorState message={loadError} />
+        </div>
+      ) : (
+        <div className="mt-3 grid gap-3">
+          {leave.map((l) => (
+            <Card key={l.id} className="py-3.5">
+              <p className="text-sm text-foreground">
+                {new Date(l.startDate).toLocaleDateString()} — {new Date(l.endDate).toLocaleDateString()}
+                {l.reason && <span className="text-muted-foreground"> ({l.reason})</span>}
+              </p>
+            </Card>
+          ))}
+          {leave.length === 0 && (
+            <EmptyState icon={CalendarIcon} title="No leave recorded" description="Leave periods you add will be listed here." />
+          )}
+        </div>
+      )}
     </div>
   );
 }

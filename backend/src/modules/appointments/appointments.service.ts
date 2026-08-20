@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { addMinutes, addDays, format } from "date-fns";
 import { fromZonedTime } from "date-fns-tz";
-import { Appointment, AppointmentStatus, CalendarOperation, NotificationStatus, NotificationType, Role } from "@prisma/client";
+import { Appointment, AppointmentStatus, CalendarOperation, NotificationStatus, NotificationType, Prisma, Role } from "@prisma/client";
 import { prisma } from "../../db/prisma";
 import { HttpError } from "../../middleware/errorHandler";
 import { queueNotification } from "../notifications/notification.service";
@@ -224,7 +224,7 @@ export async function listMine(actor: Actor) {
   throw new HttpError(403, "Forbidden");
 }
 
-export async function submitPostVisit(appointmentId: string, doctorUserId: string, notes: string, prescription: unknown[]) {
+export async function submitPostVisit(appointmentId: string, doctorUserId: string, notes: string, prescription: PrescriptionItem[]) {
   const appt = await prisma.appointment.findUnique({ where: { id: appointmentId }, include: { doctor: true } });
   if (!appt) throw new HttpError(404, "Appointment not found");
   if (appt.doctor.userId !== doctorUserId) throw new HttpError(403, "Forbidden");
@@ -235,11 +235,11 @@ export async function submitPostVisit(appointmentId: string, doctorUserId: strin
   await prisma.$transaction([
     prisma.appointment.update({ where: { id: appointmentId }, data: { status: AppointmentStatus.COMPLETED } }),
     prisma.postVisitSummary.create({
-      data: { appointmentId, doctorNotes: notes, prescription: prescription as any, llmStatus: "PENDING" },
+      data: { appointmentId, doctorNotes: notes, prescription: prescription as unknown as Prisma.InputJsonValue, llmStatus: "PENDING" },
     }),
   ]);
 
-  await scheduleMedicationReminders(appointmentId, appt.patientId, prescription as PrescriptionItem[]);
+  await scheduleMedicationReminders(appointmentId, appt.patientId, prescription);
 
   generatePostVisitSummary(appointmentId, notes, prescription).catch((err) => console.error("post-visit LLM error", err));
 

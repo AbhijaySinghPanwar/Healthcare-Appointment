@@ -2,7 +2,7 @@ import { z } from "zod";
 import { prisma } from "../../db/prisma";
 import { groqChatCompletion } from "../../lib/groq";
 import { preVisitPrompt, postVisitPrompt } from "./prompts";
-import { LlmStatus } from "@prisma/client";
+import { LlmStatus, Prisma } from "@prisma/client";
 
 const preVisitSchema = z.object({
   urgency: z.enum(["Low", "Medium", "High"]),
@@ -43,10 +43,11 @@ export async function generatePreVisitSummary(appointmentId: string, symptoms: s
         suggestedQuestions: parsed.suggestedQuestions,
         llmStatus: LlmStatus.SUCCESS,
         attempts: { increment: 1 },
-        rawLlmResponse: parsed as any,
+        rawLlmResponse: parsed as Prisma.InputJsonValue,
       },
     });
   } catch (err) {
+    console.error(`[llm] pre-visit summary generation failed for appointment ${appointmentId}`, err);
     await prisma.preVisitSummary.update({
       where: { appointmentId },
       data: {
@@ -72,10 +73,11 @@ export async function generatePostVisitSummary(appointmentId: string, notes: str
         patientSummary: parsed.patientSummary,
         llmStatus: LlmStatus.SUCCESS,
         attempts: { increment: 1 },
-        rawLlmResponse: parsed as any,
+        rawLlmResponse: parsed as Prisma.InputJsonValue,
       },
     });
   } catch (err) {
+    console.error(`[llm] post-visit summary generation failed for appointment ${appointmentId}`, err);
     await prisma.postVisitSummary.update({
       where: { appointmentId },
       data: {

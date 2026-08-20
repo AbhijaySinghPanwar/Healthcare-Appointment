@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../../api/client";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { Card } from "../../components/ui/Card";
+import { Button } from "../../components/ui/Button";
+import { CalendarIcon } from "../../components/ui/Icons";
+import { Alert } from "../../components/ui/Alert";
+import { LoadingState } from "../../components/ui/States";
+import { cn } from "../../lib/cn";
 
 export function CalendarConnect() {
   const [searchParams] = useSearchParams();
@@ -35,21 +42,57 @@ export function CalendarConnect() {
   }
 
   return (
-    <div style={{ maxWidth: 480, margin: "20px auto" }}>
-      <h2>Google Calendar</h2>
-      {error && <p style={{ color: "crimson" }}>{error}</p>}
-      {connected === null && <p>Loading...</p>}
-      {connected === true && (
-        <>
-          <p>Your Google Calendar is connected. Appointments are synced automatically.</p>
-          <button onClick={disconnect}>Disconnect</button>
-        </>
+    <div className="mx-auto max-w-xl px-5 py-10 sm:px-6">
+      <PageHeader eyebrow="Doctor portal" title="Google Calendar" />
+
+      {error && (
+        <Alert tone="error" className="mb-4">
+          {error}
+        </Alert>
       )}
-      {connected === false && (
-        <>
-          <p>Connect your Google Calendar so booked appointments appear automatically, with your patient invited.</p>
-          <button onClick={connect}>Connect Google Calendar</button>
-        </>
+
+      {connected === null && <LoadingState rows={1} />}
+
+      {connected !== null && (
+        <Card className={cn("flex items-start gap-4", connected && "border-accent/20 bg-accent/[0.03]")}>
+          <div
+            className={cn(
+              "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl",
+              connected ? "bg-accent-gradient text-accent-foreground shadow-accent" : "bg-muted text-muted-foreground"
+            )}
+          >
+            <CalendarIcon className="h-5 w-5" />
+          </div>
+          <div className="flex-1">
+            <div className="mb-1.5 flex items-center gap-2">
+              <span
+                className={cn("h-1.5 w-1.5 rounded-full", connected ? "animate-pulse-dot bg-emerald-500" : "bg-muted-foreground/50")}
+              />
+              <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+                {connected ? "Connected" : "Not connected"}
+              </p>
+            </div>
+            {connected ? (
+              <>
+                <p className="text-sm text-foreground">
+                  Your Google Calendar is connected. Appointments are synced automatically.
+                </p>
+                <Button variant="outline" onClick={disconnect} className="mt-4">
+                  Disconnect
+                </Button>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-foreground">
+                  Connect your Google Calendar so booked appointments appear automatically, with your patient invited.
+                </p>
+                <Button onClick={connect} className="mt-4">
+                  Connect Google Calendar
+                </Button>
+              </>
+            )}
+          </div>
+        </Card>
       )}
     </div>
   );

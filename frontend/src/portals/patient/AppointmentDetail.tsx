@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../../api/client";
+import { Card } from "../../components/ui/Card";
+import { Button } from "../../components/ui/Button";
+import { Input } from "../../components/ui/Input";
+import { StatusBadge, UrgencyBadge } from "../../components/ui/Badge";
+import { SparkleIcon, ArrowRightIcon } from "../../components/ui/Icons";
+import { LoadingState, ErrorState } from "../../components/ui/States";
+import { Alert } from "../../components/ui/Alert";
 
 interface Slot {
   start: string;
@@ -15,6 +22,15 @@ interface AppointmentDetailData {
   doctor: { id: string; specialization: string; user: { name: string } };
   preVisitSummary?: { urgency: string; chiefComplaint: string | null; suggestedQuestions: string[]; llmStatus: string } | null;
   postVisitSummary?: { patientSummary: string | null; doctorNotes: string; llmStatus: string } | null;
+}
+
+function AiDisclaimer() {
+  return (
+    <div className="mb-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+      <SparkleIcon className="h-3.5 w-3.5 text-accent" />
+      AI-generated summary — clinical judgment governs care.
+    </div>
+  );
 }
 
 export function AppointmentDetail() {
@@ -62,80 +78,118 @@ export function AppointmentDetail() {
     }
   }
 
-  if (error) return <p style={{ color: "crimson" }}>{error}</p>;
-  if (!appt) return <p>Loading...</p>;
+  if (error && !appt)
+    return (
+      <div className="mx-auto max-w-2xl px-5 py-10 sm:px-6">
+        <ErrorState message={error} />
+      </div>
+    );
+  if (!appt)
+    return (
+      <div className="mx-auto max-w-2xl px-5 py-10 sm:px-6">
+        <LoadingState rows={2} />
+      </div>
+    );
 
   return (
-    <div style={{ maxWidth: 640, margin: "20px auto" }}>
-      <button onClick={() => navigate(-1)}>&larr; Back</button>
-      <h2>
-        Appointment with Dr. {appt.doctor.user.name} ({appt.doctor.specialization})
-      </h2>
-      <p>
-        <strong>{new Date(appt.startTime).toLocaleString()}</strong> — Status: {appt.status}
-      </p>
+    <div className="mx-auto max-w-2xl px-5 py-10 sm:px-6">
+      <button
+        onClick={() => navigate(-1)}
+        className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
+      >
+        <ArrowRightIcon className="h-3.5 w-3.5 rotate-180" /> Back
+      </button>
+
+      <h1 className="font-display text-2xl text-foreground">
+        Dr. {appt.doctor.user.name} <span className="text-lg font-normal text-muted-foreground">({appt.doctor.specialization})</span>
+      </h1>
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <p className="text-sm font-medium text-foreground">{new Date(appt.startTime).toLocaleString()}</p>
+        <StatusBadge status={appt.status} />
+      </div>
+
+      {/* Errors raised after the appointment loaded (cancel/reschedule failures). */}
+      {error && (
+        <Alert tone="error" className="mt-4">
+          {error}
+        </Alert>
+      )}
 
       {appt.symptomsText && (
-        <section>
-          <h3>Symptoms reported</h3>
-          <p>{appt.symptomsText}</p>
-        </section>
+        <Card className="mt-6">
+          <h2 className="text-sm font-semibold text-foreground">Symptoms reported</h2>
+          <p className="mt-1.5 text-sm text-muted-foreground">{appt.symptomsText}</p>
+        </Card>
       )}
 
       {appt.preVisitSummary && (
-        <section style={{ background: "#f6f6f6", padding: 12, borderRadius: 8 }}>
-          <h3>AI pre-visit summary</h3>
-          <p style={{ fontSize: 12, color: "#666" }}>AI-generated summary — clinical judgment governs care.</p>
+        <Card className="mt-4 border-accent/20 bg-accent/[0.03]">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-foreground">Pre-visit summary</h2>
+            {appt.preVisitSummary.llmStatus === "SUCCESS" && <UrgencyBadge urgency={appt.preVisitSummary.urgency} />}
+          </div>
+          <AiDisclaimer />
           {appt.preVisitSummary.llmStatus === "SUCCESS" ? (
             <>
-              <p>
-                <strong>Urgency:</strong> {appt.preVisitSummary.urgency}
+              <p className="text-sm text-foreground">
+                <span className="font-medium">Chief complaint:</span> {appt.preVisitSummary.chiefComplaint}
               </p>
-              <p>
-                <strong>Chief complaint:</strong> {appt.preVisitSummary.chiefComplaint}
-              </p>
-              <p>
-                <strong>Suggested questions:</strong>
-              </p>
-              <ul>
+              <p className="mt-3 text-sm font-medium text-foreground">Suggested questions for your doctor</p>
+              <ul className="mt-1.5 space-y-1">
                 {appt.preVisitSummary.suggestedQuestions.map((q, i) => (
-                  <li key={i}>{q}</li>
+                  <li key={i} className="flex gap-2 text-sm text-muted-foreground">
+                    <span className="text-accent">•</span> {q}
+                  </li>
                 ))}
               </ul>
             </>
           ) : (
-            <p>AI summary unavailable — showing raw symptoms above.</p>
+            <p className="text-sm text-muted-foreground">AI summary unavailable — showing raw symptoms above.</p>
           )}
-        </section>
+        </Card>
       )}
 
       {appt.postVisitSummary && (
-        <section style={{ background: "#f0f7f0", padding: 12, borderRadius: 8, marginTop: 12 }}>
-          <h3>Post-visit summary</h3>
-          <p style={{ fontSize: 12, color: "#666" }}>AI-generated summary — clinical judgment governs care.</p>
-          <p>{appt.postVisitSummary.patientSummary ?? appt.postVisitSummary.doctorNotes}</p>
-        </section>
+        <Card className="mt-4 border-accent/20 bg-accent/[0.03]">
+          <h2 className="text-sm font-semibold text-foreground">Post-visit summary</h2>
+          <AiDisclaimer />
+          <p className="text-sm leading-relaxed text-foreground">{appt.postVisitSummary.patientSummary ?? appt.postVisitSummary.doctorNotes}</p>
+        </Card>
       )}
 
       {appt.status === "CONFIRMED" && (
-        <div style={{ marginTop: 16, display: "flex", gap: 10 }}>
-          <button onClick={cancel}>Cancel appointment</button>
-          <button onClick={() => setRescheduling((v) => !v)}>{rescheduling ? "Close" : "Reschedule"}</button>
+        <div className="mt-6 flex gap-3">
+          <Button variant="danger" onClick={cancel}>
+            Cancel appointment
+          </Button>
+          <Button variant="outline" onClick={() => setRescheduling((v) => !v)}>
+            {rescheduling ? "Close" : "Reschedule"}
+          </Button>
         </div>
       )}
 
       {rescheduling && (
-        <div style={{ marginTop: 12 }}>
-          <input type="date" value={rescheduleDate} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setRescheduleDate(e.target.value)} />
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+        <Card className="mt-4">
+          <Input
+            type="date"
+            value={rescheduleDate}
+            min={new Date().toISOString().slice(0, 10)}
+            onChange={(e) => setRescheduleDate(e.target.value)}
+            className="max-w-[200px]"
+          />
+          <div className="mt-3 flex flex-wrap gap-2">
             {rescheduleSlots.map((s) => (
-              <button key={s.start} onClick={() => reschedule(s)}>
+              <button
+                key={s.start}
+                onClick={() => reschedule(s)}
+                className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground transition-all duration-200 hover:-translate-y-0.5 hover:border-accent hover:bg-accent/5 hover:text-accent hover:shadow-sm"
+              >
                 {new Date(s.start).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
               </button>
             ))}
-            {rescheduleSlots.length === 0 && <p>No slots available on this date.</p>}
+            {rescheduleSlots.length === 0 && <p className="text-sm text-muted-foreground">No slots available on this date.</p>}
           </div>
-        </div>
+        </Card>
       )}
     </div>
   );
