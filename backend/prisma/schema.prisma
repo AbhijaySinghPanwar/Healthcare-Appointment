@@ -1,0 +1,215 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  patient
+  doctor
+  admin
+}
+
+enum AppointmentStatus {
+  HELD
+  CONFIRMED
+  EXPIRED
+  CANCELLED
+  CANCELLED_BY_LEAVE
+  COMPLETED
+}
+
+enum LlmStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+enum NotificationType {
+  BOOKING_CONFIRMATION
+  REMINDER
+  CANCELLATION
+  LEAVE_CONFLICT
+  MED_REMINDER
+}
+
+enum NotificationChannel {
+  EMAIL
+}
+
+enum NotificationStatus {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+}
+
+enum CalendarOperation {
+  CREATE
+  UPDATE
+  DELETE
+}
+
+enum CalendarSyncStatus {
+  PENDING
+  DONE
+  FAILED
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         Role
+  name         String
+  phone        String?
+  tokenVersion Int      @default(0) @map("token_version")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  doctorProfile         DoctorProfile?
+  appointmentsAsPatient Appointment[]     @relation("PatientAppointments")
+  leavesCreated         DoctorLeave[]
+  notifications         NotificationLog[]
+
+  @@map("users")
+}
+
+model DoctorProfile {
+  id                  String   @id @default(uuid()) @db.Uuid
+  userId              String   @unique @map("user_id") @db.Uuid
+  specialization      String
+  bio                 String?
+  workingHours        Json     @map("working_hours")
+  slotDurationMinutes Int      @default(30) @map("slot_duration_minutes")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user          User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  leave         DoctorLeave[]
+  appointments  Appointment[]
+  calendarToken DoctorCalendarToken?
+
+  @@index([specialization])
+  @@map("doctor_profiles")
+}
+
+model DoctorLeave {
+  id        String   @id @default(uuid()) @db.Uuid
+  doctorId  String   @map("doctor_id") @db.Uuid
+  startDate DateTime @map("start_date") @db.Date
+  endDate   DateTime @map("end_date") @db.Date
+  reason    String?
+  createdBy String   @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  doctor  DoctorProfile @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  creator User          @relation(fields: [createdBy], references: [id])
+
+  @@index([doctorId, startDate, endDate])
+  @@map("doctor_leave")
+}
+
+model Appointment {
+  id            String            @id @default(uuid()) @db.Uuid
+  patientId     String            @map("patient_id") @db.Uuid
+  doctorId      String            @map("doctor_id") @db.Uuid
+  startTime     DateTime          @map("start_time") @db.Timestamptz(3)
+  endTime       DateTime          @map("end_time") @db.Timestamptz(3)
+  status        AppointmentStatus
+  holdExpiresAt DateTime?         @map("hold_expires_at") @db.Timestamptz(3)
+  symptomsText  String?           @map("symptoms_text")
+  googleEventId String?           @map("google_event_id")
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  patient             User                @relation("PatientAppointments", fields: [patientId], references: [id])
+  doctor              DoctorProfile       @relation(fields: [doctorId], references: [id])
+  preVisitSummary     PreVisitSummary?
+  postVisitSummary    PostVisitSummary?
+  notifications       NotificationLog[]
+  calendarSyncEntries CalendarSyncQueue[]
+
+  @@index([doctorId, startTime])
+  @@index([patientId, startTime])
+  @@index([status, holdExpiresAt])
+  @@map("appointments")
+}
+
+model PreVisitSummary {
+  id                 String    @id @default(uuid()) @db.Uuid
+  appointmentId      String    @unique @map("appointment_id") @db.Uuid
+  urgency            String    @default("Unknown")
+  chiefComplaint     String?   @map("chief_complaint")
+  suggestedQuestions Json      @default("[]") @map("suggested_questions")
+  llmStatus          LlmStatus @default(PENDING) @map("llm_status")
+  attempts           Int       @default(0)
+  rawLlmResponse     Json?     @map("raw_llm_response")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  @@map("pre_visit_summaries")
+}
+
+model PostVisitSummary {
+  id             String    @id @default(uuid()) @db.Uuid
+  appointmentId  String    @unique @map("appointment_id") @db.Uuid
+  doctorNotes    String    @map("doctor_notes")
+  prescription   Json
+  patientSummary String?   @map("patient_summary")
+  llmStatus      LlmStatus @default(PENDING) @map("llm_status")
+  attempts       Int       @default(0)
+  rawLlmResponse Json?     @map("raw_llm_response")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  @@map("post_visit_summaries")
+}
+
+model NotificationLog {
+  id             String              @id @default(uuid()) @db.Uuid
+  type           NotificationType
+  recipientId    String              @map("recipient_id") @db.Uuid
+  appointmentId  String?             @map("appointment_id") @db.Uuid
+  channel        NotificationChannel @default(EMAIL)
+  status         NotificationStatus  @default(PENDING)
+  attempts       Int                 @default(0)
+  idempotencyKey String              @unique @map("idempotency_key")
+  scheduledAt    DateTime            @map("scheduled_at") @db.Timestamptz(3)
+  sentAt         DateTime?           @map("sent_at") @db.Timestamptz(3)
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  recipient   User         @relation(fields: [recipientId], references: [id])
+  appointment Appointment? @relation(fields: [appointmentId], references: [id])
+
+  @@index([status, scheduledAt])
+  @@map("notification_log")
+}
+
+model CalendarSyncQueue {
+  id            String             @id @default(uuid()) @db.Uuid
+  appointmentId String             @map("appointment_id") @db.Uuid
+  operation     CalendarOperation
+  status        CalendarSyncStatus @default(PENDING)
+  attempts      Int                @default(0)
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id])
+
+  @@index([status, createdAt])
+  @@map("calendar_sync_queue")
+}
+
+model DoctorCalendarToken {
+  id           String   @id @default(uuid()) @db.Uuid
+  doctorId     String   @unique @map("doctor_id") @db.Uuid
+  refreshToken String   @map("refresh_token")
+  connectedAt  DateTime @default(now()) @map("connected_at") @db.Timestamptz(3)
+
+  doctor DoctorProfile @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  @@map("doctor_calendar_tokens")
+}
