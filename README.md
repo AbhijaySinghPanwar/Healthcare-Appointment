@@ -2,6 +2,11 @@
 
 Full implementation blueprint: [ARCHITECTURE.md](ARCHITECTURE.md). This README covers setup, API reference, DB schema summary, LLM prompts, and Google Calendar configuration.
 
+## Live deployment
+
+- **Frontend (Vercel):** [healthcare-appointment-zeta.vercel.app](https://healthcare-appointment-zeta.vercel.app)
+- **Backend API (Render):** [healthcare-appointment-lwvc.onrender.com](https://healthcare-appointment-lwvc.onrender.com)
+
 ## Stack
 
 - **Backend:** Node.js + Express + TypeScript, Prisma ORM
@@ -182,11 +187,11 @@ Run in-process via `node-cron` (`backend/src/jobs/`): hold expiration (1 min), n
 
 ## Deployment
 
-- **Frontend:** Vercel or Netlify (static build via `npm run build`)
-- **Backend:** Render or any host supporting a long-running Node process (required for `node-cron`)
+- **Frontend:** Vercel (root directory `frontend`, build command `npm run build`, output directory `dist`). `frontend/vercel.json` adds the SPA fallback rewrite (`/(.*)` → `/index.html`) that client-side routing needs — without it, a direct visit or refresh on any route other than `/` 404s.
+- **Backend:** Render (root directory `backend`, build command `npm ci --include=dev && npx prisma generate && npm run build`, start command `npm run start`) — Render or any host supporting a long-running Node process (required for `node-cron`). `--include=dev` is required because `NODE_ENV=production` (needed at runtime for secure cross-site cookies) otherwise makes `npm ci` skip `devDependencies`, including TypeScript itself.
 - **Database:** Render/Neon Postgres — confirm `btree_gist` can be created
 
-Run `npx prisma migrate deploy` followed by the manual exclusion-constraint SQL against the production database before first deploy.
+Run `npx prisma migrate deploy` followed by the manual exclusion-constraint SQL against the production database before first deploy. In production, set `FRONTEND_URL` and `GOOGLE_REDIRECT_URI` to the deployed URLs above (not the `localhost` defaults), and add the deployed `GOOGLE_REDIRECT_URI` to the OAuth client's Authorized redirect URIs in Google Cloud Console.
 
 ## System design write-up
 
